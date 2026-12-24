@@ -33,6 +33,7 @@ export interface FlagSummary {
 }
 
 export interface FlagDetail extends FlagSummary {
+  lastEvaluatedAt: string | null;
   targets: string[];
 }
 
@@ -124,11 +125,11 @@ export function useFlags(search: string) {
   });
 }
 
-export function useFlag(id: string) {
+export function useFlag(id: string, refetchInterval = 20_000) {
   return useQuery({
     queryKey: keys.flag(id),
     queryFn: () => api<{ flag: FlagDetail }>(`/flags/${enc(id)}`).then((r) => r.flag),
-    refetchInterval: 20_000,
+    refetchInterval,
   });
 }
 

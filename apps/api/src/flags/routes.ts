@@ -50,6 +50,7 @@ const toSummary = (f: FlagSummaryRow, targetCount: number) => ({
 
 const toDetail = (f: FlagWithTargets) => ({
   ...toSummary(f, f.targets.length),
+  lastEvaluatedAt: f.lastEvaluatedAt?.toISOString() ?? null,
   targets: f.targets.map((t) => t.endUserId),
 });
 

@@ -21,6 +21,17 @@ npm run db:seed        # superadmin, the "acme" demo org with its admin, and six
 npm run dev            # api :4000, dashboard :5173, demo-api :4100, demo-web :5174
 ```
 
+## Connect a customer backend
+
+After registration, save the one-time key and choose **Connect your app**. Return through **Integrations** or **Use this flag in code** on a flag. The guide generates server examples for your deployment. Keep the key in a server secret manager and set `FLAGFLOW_URL` to the API host without `/api` (locally `http://localhost:4000`).
+
+1. Create a disabled test flag called `new_checkout` with only `U001` listed.
+2. Run the guide's example from your server. A 200 response with `enabled: false` is expected. The guide shows the most recent recorded evaluation across the organization, including bulk requests. This timestamp cannot identify a specific key or prove a client is still online.
+3. Enable the test flag and check both `U001` (true) and `U002` (false). An unknown flag also returns false, so check both outcomes.
+4. In your application, evaluate using the authenticated customer's stable ID. Keep authorization separate. Use the existing feature on failure, monitor errors and serve only the evaluated result to the browser.
+
+REST evaluations reflect changes on the next call. For live updates, see the snapshot and event handling in [the internal Node client](packages/flag-client/src/client.ts) and [demo backend](apps/demo-api/src/index.ts). The client is a private workspace package.
+
 ## The live demo
 
 The demo customer app shows a flag change landing in a running app with no refresh and no redeploy.

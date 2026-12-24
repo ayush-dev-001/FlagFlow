@@ -10,6 +10,7 @@ import { AuditPage } from './audit/AuditPage';
 import { EndUsersPage } from './endUsers/EndUsersPage';
 import { FlagDetailPage } from './flags/FlagDetailPage';
 import { FlagsPage } from './flags/FlagsPage';
+import { IntegrationsPage } from './IntegrationsPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { ErrorPage, NotFoundPage } from './shell/pages';
 import { TeamPage } from './team/TeamPage';
@@ -80,6 +81,14 @@ export const router = createBrowserRouter([
           {
             element: <AppShell />,
             children: [
+              {
+                path: '/integrations',
+                element: (
+                  <RequireRole roles={['ADMIN', 'MEMBER']}>
+                    <IntegrationsPage />
+                  </RequireRole>
+                ),
+              },
               {
                 path: '/flags',
                 element: (
