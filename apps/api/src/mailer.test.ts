@@ -43,6 +43,16 @@ function fakeFetch(status: number, body: unknown) {
 describe('Resend HTTPS mailer', () => {
   const env = { MAIL_FROM: 'FlagFlow <onboarding@resend.dev>', RESEND_API_KEY: KEY };
 
+  it.each(['register', 'reset'] as const)('sends %s codes from the verified domain', async (purpose) => {
+    const f = fakeFetch(200, { id: 'accepted' });
+    await createMailer(env, f.impl).sendCode({ to: 'owner@example.test', code: '001234', purpose });
+    expect(JSON.parse(f.calls[0]!.init.body as string)).toMatchObject({
+      from: 'FlagFlow <noreply@ayush-001.pro>',
+      to: ['owner@example.test'],
+      text: expect.stringContaining('001234'),
+      html: expect.stringContaining('001234'),
+    });
+  });
   it('posts the invite to the Resend API with a one-line subject', async () => {
     const f = fakeFetch(200, { id: 'email_1' });
     await createMailer(env, f.impl).sendInvite(invite);

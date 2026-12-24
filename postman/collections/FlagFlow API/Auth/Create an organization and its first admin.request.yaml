@@ -1,19 +1,13 @@
 $kind: http-request
-description: ""
 url: "{{baseUrl}}/api/auth/register"
 method: POST
+auth:
+  type: noauth
 headers:
   Content-Type: application/json
-  Accept: application/json
 body:
   type: json
   content: |-
-    {
-      "name": "string",
-      "email": "string",
-      "password": "stringstring",
-      "organizationName": "string"
-    }
-settings: {}
+    {"email":"{{email}}","name":"{{name}}","organizationName":"{{organizationName}}","password":"{{password}}","code":"{{registrationCode}}"}
 examples: ./.resources/Create an organization and its first admin.resources/examples
 order: 1000

@@ -11,13 +11,18 @@ import type { Redis } from '../redis.js';
 import { requireAuth } from './middleware.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 import { acceptInviteBody } from '../team/schemas.js';
-import { loginBody, registerBody } from './schemas.js';
+import type { Mailer } from '../mailer.js';
+import type { Logger } from '../logger.js';
+import { emailCodes } from './codes.js';
+import { loginBody, registerBody, verifiedRegistration, emailBody, resetBody } from './schemas.js';
 import type { Sessions } from './sessions.js';
 import { sha256, signAccessToken } from './tokens.js';
 
 export const REFRESH_COOKIE = 'ff_refresh';
 
 export interface AuthDeps {
+  mailer: Mailer;
+  logger: Logger;
   prisma: PrismaClient;
   redis: Redis;
   sessions: Sessions;
@@ -53,7 +58,15 @@ const invalidInvite = () => new AppError(404, 'INVITE_INVALID', 'This invite lin
 const INVITE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const emailTaken = () => new AppError(409, 'EMAIL_TAKEN', 'An account with this email already exists');
 
-export function authRouter({ prisma, redis, sessions, limiters, jwtSecret }: AuthDeps): Router {
+export function authRouter({
+  mailer,
+  logger,
+  prisma,
+  redis,
+  sessions,
+  limiters,
+  jwtSecret,
+}: AuthDeps): Router {
   const router = Router();
   const authed = [requireAuth(jwtSecret, redis), limiters.api];
 
@@ -130,10 +143,44 @@ export function authRouter({ prisma, redis, sessions, limiters, jwtSecret }: Aut
     res.status(201).json({ ...tokens, user: toPublicUser(user), organization: toPublicOrg(invite.org) });
   });
 
-  router.post('/register', limiters.publicAuth, async (req, res) => {
+  const codes = emailCodes(redis, jwtSecret, mailer);
+  router.post('/forgot-password', limiters.publicAuth, async (req, res) => {
+    const { email } = emailBody.parse(req.body);
+    // Keep account lookup and provider latency out of the public response.
+    res.sendStatus(204);
+    try {
+      const user = await prisma.user.findUnique({ where: { email }, include: { org: true } });
+      if (user?.isActive && user.org?.isActive !== false)
+        await codes.send(email, 'reset', user.id + user.passwordHash);
+    } catch (error) {
+      if (!(error instanceof AppError && error.status === 429))
+        logger.error('Password recovery delivery failed');
+    }
+  });
+  router.post('/reset-password', limiters.publicAuth, async (req, res) => {
+    const { email, password, code } = resetBody.parse(req.body);
+    const user = await prisma.user.findUnique({ where: { email }, include: { org: true } });
+    await codes.consume(email, 'reset', code, user ? user.id + user.passwordHash : '');
+    if (!user?.isActive || user.org?.isActive === false) throw codes.invalid();
+    const result = await prisma.user.updateMany({
+      where: { id: user.id, passwordHash: user.passwordHash, isActive: true },
+      data: { passwordHash: await hashPassword(password) },
+    });
+    if (!result.count) throw codes.invalid();
+    await sessions.revokeAllForUser(user.id);
+    res.sendStatus(204);
+  });
+  router.post('/register/start', limiters.publicAuth, async (req, res) => {
     const body = registerBody.parse(req.body);
     if (await prisma.user.findUnique({ where: { email: body.email } })) throw emailTaken();
 
+    await codes.send(body.email, 'register');
+    res.sendStatus(204);
+  });
+  router.post('/register', limiters.publicAuth, async (req, res) => {
+    const body = verifiedRegistration.parse(req.body);
+    await codes.consume(body.email, 'register', body.code);
+    if (await prisma.user.findUnique({ where: { email: body.email } })) throw emailTaken();
     const passwordHash = await hashPassword(body.password);
     let slug = slugify(body.organizationName);
     if (await prisma.organization.findUnique({ where: { slug } }))

@@ -39,12 +39,23 @@ async function call(path, body, token) {
 }
 
 const id = `${Date.now()}`;
-const org = await call('/api/auth/register', {
+if (!['localhost', '127.0.0.1'].includes(new URL(base).hostname))
+  throw new Error('Load tests need a local FlagFlow server with Mailpit for registration.');
+const registration = {
   name: 'Load Test',
   email: `load-${id}@example.test`,
   password: 'load-test-password-1',
   organizationName: `Load ${id}`,
-});
+};
+await call('/api/auth/register/start', registration);
+const mailbox = 'http://localhost:8025/api/v1/';
+const { messages } = await (
+  await fetch(mailbox + 'search?query=to:' + encodeURIComponent(registration.email))
+).json();
+const message = await (await fetch(mailbox + 'message/' + messages[0].ID)).json();
+const signupCode = message.Text.match(/\b\d{6}\b/)?.[0];
+if (!signupCode) throw new Error('Missing verification code in Mailpit');
+const org = await call('/api/auth/register', { ...registration, code: signupCode });
 const flags = [
   ['dark_mode', false, ['U001', 'U002', 'U003']],
   ['chat_widget', true, []],

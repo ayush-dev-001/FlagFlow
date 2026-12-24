@@ -36,13 +36,40 @@ export const test = base.extend<{ consoleErrors: { allow: (pattern: RegExp) => v
 
 export { expect };
 
+export async function readCode(page: Page, email: string, reset = false) {
+  let code = '';
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.get('http://localhost:8025/api/v1/search', {
+          params: { query: 'to:' + email },
+        });
+        const { messages } = await response.json();
+        const mail = messages.find((m: { Subject: string }) =>
+          m.Subject.startsWith(reset ? 'Reset' : 'Verify'),
+        );
+        if (!mail) return false;
+        const message = await (
+          await page.request.get('http://localhost:8025/api/v1/message/' + mail.ID)
+        ).json();
+        code = message.Text.match(/\b[0-9]{6}\b/)?.[0] ?? '';
+        return !!code;
+      },
+      { timeout: 12000 },
+    )
+    .toBe(true);
+  return code;
+}
 export async function register(page: Page, account: Account) {
+  test.skip(!!process.env.E2E_BASE_URL, 'Registration reads codes from local Mailpit');
   await page.goto('/register');
   await page.getByLabel('Organization name').fill(account.org);
   await page.getByLabel('Your name').fill(account.name);
   await page.getByLabel('Work email').fill(account.email);
   await page.getByLabel('Password').fill(account.password);
   await page.getByRole('button', { name: 'Create organization' }).click();
+  await page.getByLabel('Verification code').fill(await readCode(page, account.email));
+  await page.getByRole('button', { name: 'Verify and create organization' }).click();
   await expect(page).toHaveURL(/\/welcome$/);
 }
 

@@ -1,5 +1,6 @@
 import type { Express } from 'express';
 import request from 'supertest';
+import { testCodes } from './helpers.js';
 import { REFRESH_COOKIE } from '../auth/routes.js';
 
 let counter = 0;
@@ -25,7 +26,10 @@ export function refreshCookie(res: request.Response): string | undefined {
 
 export async function register(app: Express, overrides: Record<string, unknown> = {}) {
   const account = newAccount(overrides);
-  const res = await request(app).post('/api/auth/register').send(account);
+  await request(app).post('/api/auth/register/start').send(account).expect(204);
+  const res = await request(app)
+    .post('/api/auth/register')
+    .send({ ...account, code: testCodes.get(account.email.toLowerCase()) });
   if (res.status !== 201) throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
   return {
     account,

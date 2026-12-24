@@ -92,7 +92,10 @@ export function createApp({ env, logger, prisma, redis, mailer, streamOptions }:
 
   app.use('/api/health', healthRouter(prisma, redis));
   app.use('/api/docs', docsRouter());
-  app.use('/api/auth', authRouter({ prisma, redis, limiters, jwtSecret, sessions: userSessions }));
+  app.use(
+    '/api/auth',
+    authRouter({ mailer, logger, prisma, redis, limiters, jwtSecret, sessions: userSessions }),
+  );
   app.use(
     '/api/team',
     teamRouter({

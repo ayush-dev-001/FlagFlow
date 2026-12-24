@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet } from 'react-router';
 import { type Role, useAuth } from './auth/AuthProvider';
-import { InvitePage, LoginPage, RegisterPage } from './auth/pages';
+import { ForgotPage, InvitePage, LoginPage, RegisterPage } from './auth/pages';
 import { WelcomePage } from './auth/WelcomePage';
 import { LandingPage } from './landing/LandingPage';
 import { AppShell } from './shell/AppShell';
@@ -67,6 +67,7 @@ export const router = createBrowserRouter([
         element: <GuestOnly />,
         children: [
           { path: '/login', element: <LoginPage /> },
+          { path: '/forgot-password', element: <ForgotPage /> },
           { path: '/register', element: <RegisterPage /> },
         ],
       },
