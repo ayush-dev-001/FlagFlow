@@ -5,7 +5,14 @@ import { createApp } from '../app.js';
 import type { PrismaClient } from '../db.js';
 import type { Redis } from '../redis.js';
 import { newAccount, refresh, refreshCookie, register } from '../test/auth.js';
-import { connectTestDb, connectTestRedis, resetDatabase, resetRedis, testDeps } from '../test/helpers.js';
+import {
+  testCodes,
+  connectTestDb,
+  connectTestRedis,
+  resetDatabase,
+  resetRedis,
+  testDeps,
+} from '../test/helpers.js';
 import { sha256 } from './tokens.js';
 
 let prisma: PrismaClient;
@@ -66,7 +73,7 @@ describe('POST /api/auth/register', { timeout: 20_000 }, () => {
   it('rejects a duplicate email, case-insensitively', async () => {
     const { account } = await register(app);
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register/start')
       .send(newAccount({ email: account.email.toUpperCase() }));
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('EMAIL_TAKEN');
@@ -74,7 +81,7 @@ describe('POST /api/auth/register', { timeout: 20_000 }, () => {
 
   it('validates input', async () => {
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/auth/register/start')
       .send(newAccount({ email: 'nope', password: 'short' }));
     expect(res.status).toBe(400);
     expect(res.body.error.details.map((d: { path: string }) => d.path).sort()).toEqual(['email', 'password']);
@@ -221,5 +228,47 @@ describe('logout and /me', { timeout: 20_000 }, () => {
     const res = await refresh(app, cookie);
     expect(res.status).toBe(200);
     expect((await me(res.body.accessToken)).status).toBe(200);
+  });
+});
+
+describe('one-time email codes', { timeout: 20000 }, () => {
+  it('requires proof before creating any organization, expires codes and limits guesses', async () => {
+    const input = newAccount();
+    const send = () => request(app).post('/api/auth/register/start').send(input);
+    const verify = (code: string) =>
+      request(app)
+        .post('/api/auth/register')
+        .send({ ...input, code });
+    await verify('111111').expect(400);
+    await send().expect(204);
+    await send().expect(429);
+    const code = testCodes.get(input.email)!;
+    expect(code).toMatch(/^\d{6}$/);
+    const key = (await redis.keys('ff:code:*')).find((k) => !k.endsWith(':cooldown'))!;
+    expect(await redis.ttl(key)).toBeGreaterThan(290);
+    expect(await redis.ttl(key)).toBeLessThanOrEqual(300);
+    for (let i = 0; i < 5; i++) await verify(code === '000000' ? '111111' : '000000').expect(400);
+    await verify(code).expect(400);
+    expect(await prisma.organization.count()).toBe(0);
+  });
+  it('resets once, revokes existing credentials and keeps recovery responses neutral', async () => {
+    const { account, accessToken, cookie } = await register(app);
+    const email = account.email;
+    const password = 'a-strong-new-password';
+    const old = testCodes.get(email);
+    const reset = (code: string) =>
+      request(app).post('/api/auth/reset-password').send({ email, password, code });
+    await reset(old!).expect(400);
+    testCodes.delete(email);
+    for (const to of ['unknown@example.test', email])
+      await request(app).post('/api/auth/forgot-password').send({ email: to }).expect(204);
+    await expect.poll(() => testCodes.has(email)).toBe(true);
+    const code = testCodes.get(email)!;
+    await reset(code).expect(204);
+    await reset(code).expect(400);
+    await me(accessToken).expect(401);
+    expect((await refresh(app, cookie)).status).toBe(401);
+    await request(app).post('/api/auth/login').send(account).expect(401);
+    await request(app).post('/api/auth/login').send({ email, password }).expect(200);
   });
 });

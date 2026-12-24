@@ -21,6 +21,14 @@ npm run db:seed        # superadmin, the "acme" demo org with its admin, and six
 npm run dev            # api :4000, dashboard :5173, demo-api :4100, demo-web :5174
 ```
 
+## Verify an email or recover a password
+
+Registration sends a six-digit code before creating the organization. Enter it in the same tab. Use **Forgot password?** on the login screen to reset a password and sign out existing sessions. Codes expire after five minutes or five incorrect attempts. Request a replacement after 60 seconds. Only the latest code for each purpose works.
+
+Local development uses [Mailpit](http://localhost:8025). Production uses the server's Resend sending key and `FlagFlow <noreply@ayush-001.pro>` for both code emails. Keep the sender domain verified in the same Resend account. The invitation sender is configured separately with `MAIL_FROM`.
+
+API clients must POST the registration fields to `/api/auth/register/start` first. After a 204, POST the fields plus the six-character `code` to `/api/auth/register`. For recovery, POST the email to `/api/auth/forgot-password`, then submit email, code and the new password as `password` to `/api/auth/reset-password`. Never log codes, passwords or API keys.
+
 ## Connect a customer backend
 
 After registration, save the one-time key and choose **Connect your app**. Return through **Integrations** or **Use this flag in code** on a flag. The guide generates server examples for your deployment. Keep the key in a server secret manager and set `FLAGFLOW_URL` to the API host without `/api` (locally `http://localhost:4000`).

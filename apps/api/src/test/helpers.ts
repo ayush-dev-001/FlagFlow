@@ -35,9 +35,10 @@ export function deadRedis(): Redis {
 export const TEST_JWT_SECRET = 'test-secret-'.padEnd(64, 'x');
 
 /** Records sent emails instead of delivering them. */
+export const testCodes = new Map<string, string>();
 export function captureMailer() {
   const sent: InviteEmail[] = [];
-  const mailer: Mailer = {
+  const mailer: Pick<Mailer, 'sendInvite'> = {
     sendInvite: (email) => {
       sent.push(email);
       return Promise.resolve();
@@ -56,7 +57,7 @@ export function testDeps(
   prisma: PrismaClient,
   redis: Redis,
   env: Partial<AppDeps['env']> = {},
-  mailer: Mailer = captureMailer().mailer,
+  mailer: Pick<Mailer, 'sendInvite'> = captureMailer().mailer,
 ): AppDeps {
   return {
     env: {
@@ -70,7 +71,13 @@ export function testDeps(
     logger: silentLogger,
     prisma,
     redis,
-    mailer,
+    mailer: {
+      ...mailer,
+      sendCode: ({ to, code }) => {
+        testCodes.set(to, code);
+        return Promise.resolve();
+      },
+    },
   };
 }
 

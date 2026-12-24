@@ -44,6 +44,7 @@ interface AuthContextValue {
   setOrganizationName: (name: string) => void;
   login: (email: string, password: string) => Promise<void>;
   register: (input: {
+    code: string;
     name: string;
     email: string;
     password: string;

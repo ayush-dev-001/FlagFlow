@@ -11,6 +11,7 @@ body:
   type: json
   content: |-
     {
+      "code": "{{signupCode}}",
       "name": "Smoke Test",
       "email": "{{smokeEmail}}",
       "password": "smoke-test-password-1",
@@ -23,6 +24,15 @@ scripts:
       const id = String(Date.now()) + String(Math.floor(Math.random() * 1e6));
       pm.collectionVariables.set('smokeId', id);
       pm.collectionVariables.set('smokeEmail', 'smoke-' + id + '@example.test');
+      const base = pm.variables.get('baseUrl');
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw Error('Run against local Mailpit only');
+      const email = pm.collectionVariables.get('smokeEmail');
+      const start = await pm.sendRequest({url:base+'/api/auth/register/start',method:'POST',header:{'Content-Type':'application/json'},body:{mode:'raw',raw:JSON.stringify({email,name:'Smoke Test',organizationName:'Smoke '+id,password:'smoke-test-password-1'})}});
+      pm.expect(start.code).to.equal(204);
+      const inbox = 'http://localhost:8025/api/v1/';
+      const mail = (await pm.sendRequest(inbox+'search?query=to:'+encodeURIComponent(email))).json().messages[0];
+      const text = (await pm.sendRequest(inbox+'message/'+mail.ID)).json().Text;
+      pm.variables.set('signupCode',text.match(/\b[0-9]{6}\b/)[0]);
   - type: afterResponse
     language: text/javascript
     code: |-

@@ -6,6 +6,9 @@ import {
   loginBody,
   meResponse,
   registerBody,
+  verifiedRegistration,
+  emailBody,
+  resetBody,
   registerResponse,
   sessionResponse,
 } from './auth/schemas.js';
@@ -77,11 +80,38 @@ const routes: Record<string, Record<string, RouteDoc>> = {
       responses: { 200: { description: 'Healthy' }, 503: { description: 'A dependency is down' } },
     },
   },
+  '/api/auth/register/start': {
+    post: {
+      summary: 'Send a registration code valid for five minutes',
+      tag: 'Auth',
+      body: registerBody,
+      responses: { 204: { description: 'Code sent' }, ...errors(400, 409, 429, 503) },
+    },
+  },
+  '/api/auth/forgot-password': {
+    post: {
+      summary: 'Request a password reset code',
+      tag: 'Auth',
+      body: emailBody,
+      responses: {
+        204: { description: 'Request accepted regardless of account existence' },
+        ...errors(400, 429),
+      },
+    },
+  },
+  '/api/auth/reset-password': {
+    post: {
+      summary: 'Consume a reset code and revoke existing sessions',
+      tag: 'Auth',
+      body: resetBody,
+      responses: { 204: { description: 'Password changed' }, ...errors(400, 429) },
+    },
+  },
   '/api/auth/register': {
     post: {
       summary: 'Create an organization and its first admin',
       tag: 'Auth',
-      body: registerBody,
+      body: verifiedRegistration,
       responses: { 201: { description: 'Registered', schema: registerResponse }, ...errors(400, 409, 429) },
     },
   },

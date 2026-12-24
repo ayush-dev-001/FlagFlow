@@ -12,6 +12,9 @@ const password = z
   // bcrypt only reads the first 72 bytes; longer passwords would silently share a hash.
   .refine((p) => Buffer.byteLength(p, 'utf8') <= 72, 'must be at most 72 bytes');
 
+export const emailBody = z.object({ email: emailInput });
+const code = z.string().regex(/^\d{6}$/, 'Enter the six-digit code');
+export const resetBody = emailBody.extend({ password, code });
 export const registerBody = z.object({
   name: z.string().trim().min(1).max(100),
   email: emailInput,
@@ -19,6 +22,7 @@ export const registerBody = z.object({
   organizationName: z.string().trim().min(2).max(100),
 });
 
+export const verifiedRegistration = registerBody.extend({ code });
 export const loginBody = z.object({
   email: emailInput,
   password: z.string().min(1).max(128),

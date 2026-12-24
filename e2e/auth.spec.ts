@@ -1,4 +1,4 @@
-import { login, newAccount, openNav, register, test, expect } from './fixtures';
+import { readCode, login, newAccount, openNav, register, test, expect } from './fixtures';
 
 test('register shows the API key once, then lands in the shell', async ({ page }) => {
   const account = newAccount();
@@ -100,8 +100,18 @@ test('register validates fields with messages next to them', async ({ page, cons
 test('an invited member joins from the email link', async ({ page, request }) => {
   test.skip(!!process.env.E2E_BASE_URL, 'reads the invite email from the local Mailpit');
   const admin = newAccount();
-  const reg = await request.post('http://localhost:4020/api/auth/register', {
+  await request.post('http://localhost:4020/api/auth/register/start', {
     data: { name: admin.name, email: admin.email, password: admin.password, organizationName: admin.org },
+  });
+  const code = await readCode(page, admin.email);
+  const reg = await request.post('http://localhost:4020/api/auth/register', {
+    data: {
+      code,
+      name: admin.name,
+      email: admin.email,
+      password: admin.password,
+      organizationName: admin.org,
+    },
   });
   const { accessToken } = (await reg.json()) as { accessToken: string };
   const invitee = `bo-${Date.now()}@example.test`;
@@ -151,4 +161,24 @@ test('a used or unknown invite link explains what to do', async ({ page, console
 test('unknown routes show a 404 page', async ({ page }) => {
   await page.goto('/definitely/not/here');
   await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible();
+});
+
+test('forgot password with an emailed code', async ({ page }) => {
+  const account = newAccount();
+  await register(page, account);
+  await page.getByLabel("I've stored this key somewhere safe").check();
+  await page.getByRole('button', { name: 'Continue to flags' }).click();
+  await expect(page).toHaveURL(/\/flags$/);
+  await openNav(page);
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await page.getByLabel('Email').fill(account.email);
+  await page.getByRole('button', { name: 'Send reset code' }).click();
+  await page.getByLabel('Verification code').fill(await readCode(page, account.email, true));
+  await page.getByLabel('New password').fill('my-new-password-123');
+  await page.getByRole('button', { name: 'Reset password' }).click();
+  await expect(page.getByRole('heading', { name: 'Password Updated' })).toBeVisible();
+  await login(page, account.email, 'my-new-password-123');
+  await expect(page).toHaveURL(/\/flags$/);
 });
