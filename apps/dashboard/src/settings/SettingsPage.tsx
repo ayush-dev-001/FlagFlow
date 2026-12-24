@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router';
 import { KeyRound, Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { ApiError } from '../api/client';
@@ -96,6 +97,7 @@ function OrganizationPanel() {
 }
 
 function NewKeyDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const navigate = useNavigate();
   const create = useCreateApiKey();
   const [stored, setStored] = useState(false);
   const created = create.data;
@@ -135,8 +137,19 @@ function NewKeyDialog({ open, onClose }: { open: boolean; onClose: () => void })
           <Checkbox checked={stored} onChange={setStored}>
             I've stored this key somewhere safe
           </Checkbox>
-          <Button onClick={close} disabled={!stored}>
+        </div>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={close} disabled={!stored}>
             Done
+          </Button>
+          <Button
+            disabled={!stored}
+            onClick={() => {
+              close();
+              void navigate('/integrations');
+            }}
+          >
+            Connect your app
           </Button>
         </div>
       </Dialog>

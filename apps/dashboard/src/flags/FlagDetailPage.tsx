@@ -433,6 +433,12 @@ export function FlagDetailPage() {
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <DescriptionPanel key={f.description} flag={f} />
+          <Link
+            className="rounded-card bg-surface border border-line p-5 text-sm font-medium hover:bg-hover"
+            to={'/integrations?flag=' + f.id}
+          >
+            Use this flag in code →
+          </Link>
           <DetailsPanel flag={f} />
           {isAdmin && <DangerPanel flag={f} />}
         </div>

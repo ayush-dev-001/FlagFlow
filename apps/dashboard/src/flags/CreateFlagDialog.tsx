@@ -9,7 +9,15 @@ import { useToast } from '../ui/toast';
 /** Splits pasted IDs on commas, spaces and new lines. */
 export const parseIds = (text: string) => [...new Set(text.split(/[\s,]+/).filter(Boolean))];
 
-export function CreateFlagDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CreateFlagDialog({
+  open,
+  onClose,
+  onCreated,
+}: {
+  onCreated?: (id: string) => void;
+  open: boolean;
+  onClose: () => void;
+}) {
   const create = useCreateFlag();
   const toast = useToast();
   const [audience, setAudience] = useState<'listed' | 'all'>('listed');
@@ -38,6 +46,7 @@ export function CreateFlagDialog({ open, onClose }: { open: boolean; onClose: ()
         onSuccess: (flag) => {
           toast(`Created ${flag.key}. It starts off.`);
           close();
+          onCreated?.(flag.id);
         },
       },
     );

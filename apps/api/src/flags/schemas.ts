@@ -75,7 +75,10 @@ export const flagSummary = z.object({
   updatedAt: z.iso.datetime(),
 });
 
-export const flagDetail = flagSummary.extend({ targets: z.array(z.string()) });
+export const flagDetail = flagSummary.extend({
+  lastEvaluatedAt: z.iso.datetime().nullable(),
+  targets: z.array(z.string()),
+});
 
 export const endUserFlags = z.object({
   endUserId: z.string(),

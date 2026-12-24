@@ -178,6 +178,9 @@ export function FlagsPage() {
             A flag is a switch your code checks, such as{' '}
             <code className="font-mono text-white">new_checkout</code>. Create one, list a few end users to
             test with, then turn it on for everyone.
+            <Link className="block mt-3 text-white underline underline-offset-4" to="/integrations">
+              Connect your app
+            </Link>
           </EmptyState>
         </div>
       ) : list.length === 0 ? (

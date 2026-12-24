@@ -1,5 +1,6 @@
 import {
   Building2,
+  Plug,
   Flag,
   LogOut,
   Menu,
@@ -28,6 +29,7 @@ interface NavItem {
 
 const WORKSPACE: NavItem[] = [
   { to: '/flags', label: 'Flags', icon: Flag, roles: ['ADMIN', 'MEMBER'] },
+  { to: '/integrations', label: 'Integrations', icon: Plug, roles: ['ADMIN', 'MEMBER'] },
   { to: '/end-users', label: 'End users', icon: UserRoundSearch, roles: ['ADMIN', 'MEMBER'] },
 ];
 const ADMIN: NavItem[] = [

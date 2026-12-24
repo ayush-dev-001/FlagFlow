@@ -1,7 +1,7 @@
 import { Check, Copy } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate } from 'react-router';
 import { PageHeader } from '../shell/PageHeader';
 import { rise } from '../ui/motion';
 import { Button, Wordmark } from '../ui/primitives';
@@ -51,7 +51,7 @@ function useResolvingText(value: string) {
 /** Shown once after registration: the org's first API key, which the server never returns again. */
 export function WelcomePage() {
   const { newApiKey, dismissNewApiKey, organization } = useAuth();
-  const navigate = useNavigate();
+  const [destination, setDestination] = useState('/');
   const [copied, setCopied] = useState(false);
   const [stored, setStored] = useState(false);
   const checkboxId = useId();
@@ -65,7 +65,7 @@ export function WelcomePage() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [newApiKey, stored]);
 
-  if (!newApiKey) return <Navigate to="/" replace />;
+  if (!newApiKey) return <Navigate to={destination} replace />;
 
   async function copy() {
     await navigator.clipboard.writeText(newApiKey!.key);
@@ -73,9 +73,9 @@ export function WelcomePage() {
     setTimeout(() => setCopied(false), 1800);
   }
 
-  function finish() {
+  function finish(path: string) {
+    setDestination(path);
     dismissNewApiKey();
-    void navigate('/', { replace: true });
   }
 
   // Rendered outside the app shell on purpose: no navigation to wander off through before the key is stored.
@@ -146,8 +146,13 @@ export function WelcomePage() {
             </span>
             I've stored this key somewhere safe
           </label>
-          <Button size="lg" onClick={finish} disabled={!stored}>
+        </div>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={() => finish('/flags')} disabled={!stored}>
             Continue to flags
+          </Button>
+          <Button onClick={() => finish('/integrations')} disabled={!stored}>
+            Connect your app
           </Button>
         </div>
       </motion.section>
